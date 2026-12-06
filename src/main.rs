@@ -4,7 +4,6 @@
 #![allow(non_camel_case_types)]
 #![allow(unsafe_op_in_unsafe_fn)]
 
-use core::arch::global_asm;
 use core::ffi::c_void;
 use core::panic::PanicInfo;
 use core::ptr;
@@ -30,20 +29,6 @@ const LOADLIBRARYA_HASH: u32 = jenkins_hash_str(b"LoadLibraryA");
 fn panic(_info: &PanicInfo) -> ! {
     loop {}
 }
-
-global_asm!(
-    ".global _start",
-    "_start:",
-    "push rbp",
-    "mov rbp, rsp",
-    "and rsp, -16",
-    "sub rsp, 32",
-    "call _main",
-    "mov rsp, rbp",
-    "pop rbp",
-    "mov rax, 0",
-    "ret"
-);
 
 const fn jenkins_hash_str(s: &[u8]) -> u32 {
     let mut hash: u32 = 0;
@@ -158,12 +143,8 @@ unsafe fn print_stdout(std_out: *mut c_void, write_file: FnWriteFile, msg: &[u8]
     );
 }
 
-unsafe extern "C" {
-    fn _start();
-}
-
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn _main() {
+pub unsafe extern "C" fn _main() -> u32 {
     let kernel32 = get_module_by_hash(KERNEL32_HASH);
     let get_std_handle: FnGetStdHandle =
         core::mem::transmute(get_func_by_hash(kernel32, GETSTDHANDLE_HASH));
@@ -185,4 +166,5 @@ pub unsafe extern "C" fn _main() {
     let msg_title = obf_str!(b"PIC\0");
     let msg_body = obf_str!(b"Hey!\0");
     message_box(ptr::null_mut(), msg_body.as_ptr(), msg_title.as_ptr(), 0);
+    0
 }
